@@ -1,0 +1,201 @@
+COMPILER DESIGN PRACTICAL THEORY & ALGORITHM (EXPERIMENTS 1 TO 8)
+=================================================================
+
+
+EXPERIMENT 1: PRACTICE COMPILER WRITING WITH LEX AND YACC
+
+
+THEORY:
+In compiler design, breaking down a program into understandable pieces is usually split into two clear jobs: scanning the text and checking its structure. Lex (or Flex) handles the first job by acting as a lexical analyzer generator. Instead of manually writing long loops to read characters one by one, you simply give Lex a list of regular expressions, and it automatically generates a C program that groups raw characters into meaningful tokens such as numbers, identifiers, and operators.
+
+Yacc (or Bison) takes over from there as a syntax analyzer generator. You provide it with a Context-Free Grammar describing how valid statements or expressions should be structured, along with small C actions to run whenever a rule matches. Yacc builds an LALR(1) bottom-up parser that pulls tokens from Lex one at a time, checks whether they follow the grammar, and evaluates the result—for example, making sure multiplication is computed before addition in an arithmetic expression.
+
+Key Points:
+- Lex works in Phase 1 (Lexical Analysis) using regular expressions; Yacc works in Phase 2 (Syntax Analysis) using Context-Free Grammars.
+- Both Lex and Yacc specification files are organized into three parts separated by %%: Definitions, Rules, and User Subroutines.
+- Yacc drives the process by calling Lex whenever it needs the next token, while Lex passes token values through a shared variable (yylval).
+- Declaring operator precedence and associativity in Yacc resolves ambiguity and prevents shift-reduce conflicts.
+- Lex alone cannot handle nested structures like balanced parentheses because regular expressions lack a stack; Yacc provides that stack-based power.
+
+ALGORITHM:
+1. Start the program and invoke yyparse() from main().
+2. In the Lex file, define regular expressions to recognize numbers ([0-9]+), ignore spaces/tabs, and return operators and newline directly.
+3. Whenever Lex matches a number, convert the matched text (yytext) to an integer, store it in yylval, and return the token NUM.
+4. In the Yacc file, declare the token NUM and set operator precedence (%left '+' '-' below %left '*' '/').
+5. Define grammar productions for addition, subtraction, multiplication, division (with zero-check), and parentheses, attaching C actions to compute $$.
+6. When Yacc matches the complete expression followed by a newline, print the evaluated result; on invalid syntax, call yyerror().
+7. Stop.
+
+
+EXPERIMENT 2: CHECK WHETHER A STRING BELONGS TO A GIVEN GRAMMAR
+
+
+THEORY:
+Every programming language relies on a formal set of rules, called a Context-Free Grammar (CFG), to define what counts as valid syntax. Checking whether an input string belongs to a grammar means verifying if we can start from the grammar's start symbol and apply its production rules step by step until we produce that exact string. If such a derivation exists, the string is syntactically valid; otherwise, it is rejected as a syntax error.
+
+In practice, this membership check is often implemented using a top-down technique called Recursive Descent Parsing or a pattern-plus-counter check for simple balanced grammars. For S -> aSb | ab (which generates equal numbers of a's followed by b's), every opening 'a' must be matched by a corresponding closing 'b' with no out-of-order or extra characters left over at the end.
+
+Key Points:
+- A grammar consists of terminals (actual input characters), nonterminals (expandable placeholders), production rules, and a start symbol.
+- A derivation shows how the start symbol expands into the input string, and a parse tree represents that derivation visually.
+- A string is accepted only when the rules match cleanly and the entire input is consumed with no leftover characters at the end.
+- Balanced languages like a^n b^n cannot be checked by regular expressions alone because counting arbitrary nesting requires a stack or counter.
+- If a grammar can produce two different parse trees for the same string, it is called ambiguous and must be avoided in compilers.
+
+ALGORITHM:
+1. Start and read an input line using the Lex scanner.
+2. Match the pattern ^a+b+$ to verify that the entire string consists only of one or more 'a' characters followed by one or more 'b' characters.
+3. If the pattern matches, count the total number of 'a's (countA) and 'b's (countB) in yytext.
+4. Compare countA and countB: if they are equal (and at least 1), print "Valid string (belongs to the grammar)".
+5. If countA != countB, or if the input fails to match ^a+b+$ (matched by the fallback rule), print "Invalid string".
+6. Stop.
+
+
+EXPERIMENT 3: DETECT WHETHER AN INPUT STRING CONTAINS A KEYWORD
+
+
+THEORY:
+During the lexical analysis phase, one of the first decisions a compiler must make is telling apart reserved keywords from user-defined identifiers. Keywords are special words with fixed meanings built into the language—such as int, if, while, and return—so programmers are not allowed to reuse them as variable names. Identifiers, on the other hand, are custom names created by the programmer for variables, functions, or arrays.
+
+Because keywords and identifiers follow the exact same spelling pattern (letters, digits, and underscores), a scanner cannot rely on simple substring matching. Instead, it follows the longest-match principle: it extracts each complete word first and then compares that whole word, case-sensitively, against the language's reserved keyword list. This ensures that words like intValue or While are properly recognized as ordinary identifiers rather than falsely triggering a keyword match.
+
+Key Points:
+- Standard ANSI C (C89) defines 32 reserved keywords, and all of them are strictly lowercase and case-sensitive.
+- A lexeme is the actual word found in source code (like while), while a token is its category (like KEYWORD).
+- Common viva trap: main and printf are not C keywords; main is a user-defined entry function and printf is a standard library function.
+- Common viva trap: searching for substrings fails on identifiers like intValue or format; whole-word token extraction is required.
+- Production compilers store keywords in a hash table or symbol table at startup so classification happens in constant O(1) time.
+
+ALGORITHM:
+1. Start and initialize a flag found = 0.
+2. In the Lex rules section, list all 32 ANSI C keywords as the first rule (exact lowercase matches).
+3. Place the general identifier rule [a-zA-Z_][a-zA-Z0-9_]* right after the keyword rule so Lex's longest-match rule prevents words like intValue from matching int.
+4. Whenever the keyword rule matches, print the matched keyword (yytext) and set found = 1.
+5. Ignore identifiers, digits, spaces, and punctuation until a newline character is reached.
+6. On newline, if found is still 0, print "No keyword found"; reset found = 0 for the next line.
+7. Stop.
+
+
+EXPERIMENT 4: REMOVE LEFT RECURSION FROM A GRAMMAR
+
+
+THEORY:
+Left recursion occurs in a grammar when a production rule starts with the exact same nonterminal that appears on its left-hand side, such as E -> E + T | T. While this style of writing rules feels very natural to humans (and reflects left-to-right arithmetic), it creates a serious problem for top-down parsers. Because a top-down parser always tries to expand the leftmost nonterminal first, a left-recursive rule causes the parser to keep calling itself endlessly without ever consuming an input character, resulting in an infinite loop and a stack overflow.
+
+To make the grammar usable for top-down parsers like Recursive Descent or LL(1), we eliminate left recursion by converting the rule into an equivalent right-recursive form. We do this by introducing a new helper nonterminal (such as E') that handles the repeating portion of the rule and includes an epsilon (empty string) option as a stopping condition. Importantly, this transformation preserves the exact same set of valid strings—only the internal shape of the parse tree changes from left-leaning to right-leaning.
+
+Key Points:
+- Direct left recursion happens within a single rule (A -> A alpha | beta), while indirect left recursion forms a cycle across multiple rules (A -> B a, B -> A b).
+- The standard rewrite replaces A -> A alpha | beta with A -> beta A' and A' -> alpha A' | epsilon.
+- Epsilon is essential in the new helper rule because it acts as the base case that lets the recursion terminate cleanly.
+- Removing left recursion does not change the language accepted by the grammar.
+- Bottom-up parsers (such as LR and Yacc) do not suffer from left recursion and actually prefer it because it keeps their parse stack smaller.
+
+ALGORITHM:
+1. Start and read a grammar production (e.g., E->E+T|T) using a Lex rule.
+2. Extract the left-hand side nonterminal (lhs) and isolate the right-hand side string after "->".
+3. Split the right-hand side by '|' into individual alternatives.
+4. For each alternative: if its first character equals lhs, store the remaining substring in alpha[]; otherwise store the full alternative in beta[].
+5. If alpha[] is empty, report "No direct left recursion"; if beta[] is empty, report "No base case found".
+6. Otherwise, output the transformed rules: A -> beta1 A' | beta2 A' ... and A' -> alpha1 A' | alpha2 A' ... | epsilon.
+7. Stop.
+
+
+EXPERIMENT 5: PERFORM LEFT FACTORING ON A GRAMMAR
+
+
+THEORY:
+Left factoring is a grammar cleanup technique used when two or more alternatives for the same nonterminal begin with an identical prefix. A familiar example is the if-else statement, where both the simple if-then form and the full if-then-else form start with the exact same condition and body. When a top-down predictive parser sees that shared opening, it cannot immediately tell which branch to pick using just one lookahead token, forcing it to guess and potentially backtrack if the guess turns out wrong.
+
+To avoid slow backtracking, left factoring pulls the longest common prefix out into the main rule once and moves the differing endings into a new helper nonterminal. That way, the parser matches the shared prefix first and waits until the next distinguishing token arrives before deciding which branch to follow. Alongside removing left recursion, left factoring is a standard preparation step for converting a grammar into a clean, deterministic LL(1) form.
+
+Key Points:
+- Left factoring replaces A -> alpha beta1 | alpha beta2 with A -> alpha A' and A' -> beta1 | beta2.
+- Backtracking means trying a rule, failing later, undoing work, and trying another—left factoring eliminates this wasted effort.
+- If one alternative is a complete prefix of another (as in if-then vs. if-then-else), epsilon appears in the factored helper rule.
+- Left recursion fixes self-starting rules (infinite loops), whereas left factoring fixes shared prefixes across alternatives (nondeterminism).
+- Left factoring improves predictability, though it does not automatically remove inherent ambiguity such as the dangling-else problem.
+
+ALGORITHM:
+1. Start and read a grammar production (e.g., S->iEtS|iEtSeS|a) using Lex.
+2. Extract the LHS nonterminal and split the RHS by '|' into an array of alternatives.
+3. Find the first starting character shared by at least two alternatives; if none exists, report that left factoring is not needed.
+4. Separate alternatives starting with that character into matched[] and the rest into unmatched[].
+5. Compare all strings in matched[] character by character to find their longest common prefix (length plen).
+6. Print A -> &lt;prefix&gt;A' followed by any unmatched alternatives, and print A' -> the leftover suffixes of matched[] (using epsilon if a suffix is empty).
+7. Stop.
+
+
+EXPERIMENT 6: IMPLEMENT STACK OPERATIONS
+
+
+THEORY:
+A stack is a fundamental linear data structure that follows the Last-In, First-Out (LIFO) principle, meaning the most recently inserted element is always the first one to be removed. All operations happen at a single accessible end called the top, using a small set of core actions: push to insert an element, pop to remove the top element, and peek to inspect the top element without changing the stack. Proper stack handling also guards against overflow (pushing onto a full fixed-size stack) and underflow (popping from an empty stack).
+
+Although a stack is a general data structure, it sits at the very heart of compiler design because programming languages are deeply nested. Whenever a compiler parses nested expressions, checks balanced brackets, converts infix formulas to postfix, or manages active function calls at runtime, the innermost construct must always finish before the outer one. A stack models this behavior naturally and efficiently, with every core operation running in constant time.
+
+Key Points:
+- Core operations (push, pop, peek) operate only on the top pointer, giving O(1) constant time complexity.
+- In an array-based stack, top starts at -1 to clearly indicate that the stack is empty before index 0 is used.
+- Compilers rely on stacks for LL(1) and LR/shift-reduce parsing, bracket matching, and expression evaluation.
+- At runtime, the call stack stores an Activation Record (stack frame) for each active function call, holding local variables and return addresses.
+- Array stacks have zero pointer overhead but a fixed size (can overflow), whereas linked-list stacks grow dynamically at the cost of extra pointer memory.
+
+ALGORITHM:
+1. Start and declare an integer array stack[MAX] and initialize top = -1.
+2. Define Lex rules to recognize commands: "push &lt;number&gt;", "pop", "peek", "display", and "exit".
+3. On Push(x): if top == MAX - 1, print "Stack Overflow"; otherwise increment top and store stack[top] = x.
+4. On Pop(): if top == -1, print "Stack Underflow"; otherwise print stack[top] and decrement top.
+5. On Peek(): if top == -1, print "Stack is empty"; otherwise print stack[top].
+6. On Display(): print all elements from index top down to 0.
+7. Stop when the user enters "exit".
+
+
+EXPERIMENT 7: FIND THE LEADING SETS OF NONTERMINALS IN A GRAMMAR
+
+
+THEORY:
+Operator Precedence Parsing is a lightweight bottom-up parsing method especially well suited for arithmetic expressions. Instead of building large state tables, it relies on precedence relations between pairs of terminals—deciding whether one operator should be evaluated before, after, or alongside another. To build this operator precedence table automatically from a grammar, the compiler first computes two helper sets for every nonterminal: its LEADING set and its TRAILING set.
+
+The LEADING set of a nonterminal A contains every terminal that can appear as the very first terminal in any string derived from A—even if a nonterminal appears right before that terminal. For example, in E -> E + T | T, the operator + is in LEADING(E) because it is the first terminal in E + T, and anything in LEADING(T) also flows into LEADING(E). Because operator grammars are usually left-recursive, LEADING sets are best computed iteratively until no new terminals can be added, avoiding infinite recursive loops.
+
+Key Points:
+- An operator grammar forbids two things: empty (epsilon) productions and two adjacent nonterminals without a terminal between them.
+- Direct rule: if A -> a... or A -> B a..., then terminal a belongs to LEADING(A).
+- Propagation rule: if A -> B..., then all terminals in LEADING(B) are also copied into LEADING(A).
+- Common viva trap: FIRST(A) is for LL(1) parsing, allows epsilon, and only checks position 0; LEADING(A) is for Operator Precedence parsing, never allows epsilon, and captures the first terminal even after a leading nonterminal.
+- LEADING sets are used to assign the "yields precedence" (<.) relation in the Operator Precedence Table, while TRAILING sets assign "takes precedence" (.>).
+
+ALGORITHM:
+1. Start and use Lex to read each production line (e.g., E->E+T) until the user types "end".
+2. Store each production's LHS nonterminal and RHS string, and mark the LHS as present.
+3. Pass 1 (Direct Rule): For each production A -> rhs, if rhs[0] is a terminal, add rhs[0] to LEADING(A); otherwise if rhs[1] exists and is a terminal, add rhs[1] to LEADING(A).
+4. Pass 2 (Propagation Loop): Repeat while any set changes: for each production A -> rhs, if rhs[0] is a nonterminal B, copy all terminals from LEADING(B) into LEADING(A).
+5. When a full pass produces no new additions, exit the loop.
+6. Print LEADING(A) for every nonterminal present in the grammar.
+7. Stop.
+
+
+EXPERIMENT 8: IMPLEMENT SHIFT-REDUCE PARSING FOR A STRING
+
+
+THEORY:
+Shift-reduce parsing is the core mechanism behind almost all practical bottom-up parsers, including LR and LALR parsers generated by Yacc. Rather than starting from the start symbol and guessing downward, a shift-reduce parser begins with the raw input tokens and works upward to build the parse tree from the leaves to the root. It maintains a parse stack and an input buffer, shifting input symbols onto the stack one by one until the top of the stack matches the right-hand side of a grammar rule.
+
+When a valid matching substring—known as a handle—appears at the top of the stack, the parser performs a reduce action by replacing that handle with the corresponding left-hand side nonterminal. Repeating this process, called handle pruning, traces a rightmost derivation in reverse. If the input buffer reaches its end marker and only the start symbol remains on the stack, the string is accepted; otherwise, the parser reports a syntax error.
+
+Key Points:
+- A shift-reduce parser uses four actions: Shift (push next token), Reduce (collapse a handle), Accept (valid parse complete), and Error (syntax failure).
+- A handle is not just any matching right-hand side; it is the exact substring whose reduction actually leads toward the start symbol.
+- A shift-reduce conflict occurs when the parser cannot tell whether to shift the next token or reduce the current stack top (for example, seeing * when E + E is on the stack).
+- A reduce-reduce conflict occurs when the top of the stack matches the right-hand sides of two different rules at the same time.
+- Production LR parsers (SLR, LALR, CLR) are table-driven shift-reduce parsers that use lookahead tables to make deterministic decisions without guessing.
+
+ALGORITHM:
+1. Start and initialize an empty character stack (top = 0) and an error flag (err = 0).
+2. Use Lex to scan tokens from the input expression: "id", '+', '*', '(', and ')'.
+3. On each valid token, Shift it onto the stack and print the Shift action.
+4. Immediately run a Reduce loop: while the top of the stack matches "id", "E+E", "E*E", or "(E)", replace that handle with 'E' and print the Reduce action.
+5. If an unrecognized character is encountered, set err = 1.
+6. On newline, check whether err == 0 and the stack equals "E": if yes, print "ACCEPTED"; otherwise print "REJECTED", then reset the stack.
+7. Stop.

@@ -1,0 +1,54 @@
+﻿%{
+#include <stdio.h>
+
+
+int yylex();
+void yyerror(const char *s);
+%}
+
+
+%%
+
+
+input : S '\n' {
+            printf("String belongs to grammar\n");
+            YYACCEPT;
+        }
+      ;
+
+
+S : 'a' S 'b'
+  | 'a' 'b'
+  ;
+
+
+%%
+
+
+int yylex() {
+    int ch = getchar();
+
+
+    if (ch == EOF)
+        return 0;
+
+
+    return ch;
+}
+
+
+void yyerror(const char *s) {
+    printf("String does not belong to grammar\n");
+}
+
+
+int main() {
+    printf("Enter a string: ");
+    yyparse();
+    return 0;
+}
+
+#To run
+#yacc -d exp2.y
+#gcc y.tab.c -o exp2
+#./exp2

@@ -1,0 +1,42 @@
+﻿%{
+#include <stdio.h>
+int found = 0;
+%}
+
+
+%%
+int|float|char|double|if|else|while|for|do|return|void|break|continue|switch|case|long|short|struct|default {
+    printf("Keyword found: %s\n", yytext);
+    found = 1;
+}
+
+
+[a-zA-Z_][a-zA-Z0-9_]*   { }
+[ \t]+                   { }
+\n                       { return 0; }
+.                        { }
+%%
+
+
+int yywrap() {
+    return 1;
+}
+
+
+int main() {
+    printf("Enter a string: ");
+    yylex();
+
+
+    if (!found)
+        printf("No keyword found\n");
+
+
+    return 0;
+}
+
+
+#How to run
+#flex exp3.l
+#gcc lex.yy.c -o exp3.exe
+#exp3.exe

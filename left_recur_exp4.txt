@@ -1,0 +1,92 @@
+﻿%{
+#include <stdio.h>
+#include <string.h>
+
+
+void removeLeftRecursion(char *grammar) {
+    char lhs = grammar[0];
+    char alpha[20][100], beta[20][100];
+    int a = 0, b = 0;
+
+
+    char *token = strtok(grammar + 3, "|");
+
+
+    while (token != NULL) {
+        if (token[0] == lhs)
+            strcpy(alpha[a++], token + 1);
+        else
+            strcpy(beta[b++], token);
+
+
+        token = strtok(NULL, "|");
+    }
+
+
+    if (a == 0) {
+        printf("No left recursion found\n");
+        return;
+    }
+
+
+    if (b == 0) {
+        printf("No non-left-recursive alternative\n");
+        return;
+    }
+
+
+    printf("Grammar after removing left recursion:\n");
+
+
+    printf("%c -> ", lhs);
+
+
+    for (int i = 0; i < b; i++) {
+        printf("%s%c'", beta[i], lhs);
+
+
+        if (i < b - 1)
+            printf(" | ");
+    }
+
+
+    printf("\n%c' -> ", lhs);
+
+
+    for (int i = 0; i < a; i++)
+        printf("%s%c' | ", alpha[i], lhs);
+
+
+    printf("epsilon\n");
+}
+%}
+
+
+%%
+[A-Z]"->"[A-Za-z0-9+*/()|^-]+ {
+    removeLeftRecursion(yytext);
+}
+
+
+\n          { return 0; }
+[ \t]+      { }
+.           { }
+%%
+
+
+int yywrap() {
+    return 1;
+}
+
+
+int main() {
+    printf("Enter grammar: ");
+    yylex();
+    return 0;
+}
+
+
+#HOw to run
+#flex exp4.l
+#gcc lex.yy.c -o exp4.exe
+#exp4.exe

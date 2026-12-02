@@ -1,0 +1,136 @@
+﻿%{
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+
+char lhs[100];
+char rhs[100][100];
+
+
+int leading[26][128] = {0};
+int present[26] = {0};
+int n = 0;
+
+
+void addProduction(char *grammar) {
+    char left = grammar[0];
+    char *token = strtok(grammar + 3, "|");
+
+
+    present[left - 'A'] = 1;
+
+
+    while (token != NULL) {
+        lhs[n] = left;
+        strcpy(rhs[n], token);
+        n++;
+
+
+        token = strtok(NULL, "|");
+    }
+}
+
+
+void findLeading() {
+    int changed;
+
+
+    do {
+        changed = 0;
+
+
+        for (int i = 0; i < n; i++) {
+            int A = lhs[i] - 'A';
+            unsigned char first = rhs[i][0];
+
+
+            if (!isupper(first)) {
+                if (!leading[A][first]) {
+                    leading[A][first] = 1;
+                    changed = 1;
+                }
+            }
+
+
+            else {
+                int B = first - 'A';
+                unsigned char second = rhs[i][1];
+
+
+                if (second != '\0' && !isupper(second)) {
+                    if (!leading[A][second]) {
+                        leading[A][second] = 1;
+                        changed = 1;
+                    }
+                }
+
+
+                for (int j = 0; j < 128; j++) {
+                    if (leading[B][j] && !leading[A][j]) {
+                        leading[A][j] = 1;
+                        changed = 1;
+                    }
+                }
+            }
+        }
+
+
+    } while (changed);
+}
+
+
+void displayLeading() {
+    for (int i = 0; i < 26; i++) {
+        if (present[i]) {
+            printf("LEADING(%c) = { ", i + 'A');
+
+
+            for (int j = 0; j < 128; j++) {
+                if (leading[i][j])
+                    printf("%c ", j);
+            }
+
+
+            printf("}\n");
+        }
+    }
+}
+%}
+
+
+%%
+[A-Z]"->"[A-Za-z0-9+*/()|^-]+ {
+    addProduction(yytext);
+}
+
+
+"end"       { return 0; }
+\n          { }
+[ \t]+      { }
+.           { }
+%%
+
+
+int yywrap() {
+    return 1;
+}
+
+
+int main() {
+    printf("Enter productions (type end to finish):\n");
+
+
+    yylex();
+    findLeading();
+    displayLeading();
+
+
+    return 0;
+}
+
+
+#How to run
+#flex exp7.l
+#gcc lex.yy.c -o exp7.exe
+#exp7.exe

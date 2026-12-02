@@ -1,0 +1,108 @@
+﻿%{
+#include <stdio.h>
+#include <stdlib.h>
+
+
+#define SIZE 10
+
+
+int stack[SIZE];
+int top = -1;
+
+
+void push(int value) {
+    if (top == SIZE - 1)
+        printf("Stack Overflow\n");
+    else {
+        stack[++top] = value;
+        printf("%d pushed\n", value);
+    }
+}
+
+
+void pop() {
+    if (top == -1)
+        printf("Stack Underflow\n");
+    else
+        printf("%d popped\n", stack[top--]);
+}
+
+
+void peek() {
+    if (top == -1)
+        printf("Stack is empty\n");
+    else
+        printf("Top element: %d\n", stack[top]);
+}
+
+
+void display() {
+    if (top == -1)
+        printf("Stack is empty\n");
+    else {
+        printf("Stack: ");
+
+
+        for (int i = top; i >= 0; i--)
+            printf("%d ", stack[i]);
+
+
+        printf("\n");
+    }
+}
+%}
+
+
+%%
+"push"[ \t]+-?[0-9]+ {
+    int value;
+    sscanf(yytext, "push %d", &value);
+    push(value);
+}
+
+
+"pop"       { pop(); }
+"peek"      { peek(); }
+"display"   { display(); }
+
+
+"isempty" {
+    printf(top == -1 ?
+           "Stack is empty\n" :
+           "Stack is not empty\n");
+}
+
+
+"isfull" {
+    printf(top == SIZE - 1 ?
+           "Stack is full\n" :
+           "Stack is not full\n");
+}
+
+
+"exit"      { return 0; }
+\n          { }
+[ \t]+      { }
+.           { printf("Invalid command\n"); }
+%%
+
+
+int yywrap() {
+    return 1;
+}
+
+
+int main() {
+    printf("Available commands:\n");
+    printf("push <number>\n");
+    printf("pop\npeek\ndisplay\n");
+    printf("isempty\nisfull\nexit\n");
+
+
+    yylex();
+    return 0;
+}
+#HOw to run
+#flex exp6.l
+#gcc lex.yy.c -o exp6.exe
+#exp6.exe

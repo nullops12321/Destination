@@ -1,0 +1,94 @@
+﻿%{
+#include <stdio.h>
+#include <string.h>
+
+
+void leftFactoring(char *grammar) {
+    char lhs = grammar[0];
+    char first[100], second[100];
+    int i = 0;
+
+
+    char *token = strtok(grammar + 3, "|");
+
+
+    if (token == NULL)
+        return;
+
+
+    strcpy(first, token);
+
+
+    token = strtok(NULL, "|");
+
+
+    if (token == NULL) {
+        printf("Two productions required\n");
+        return;
+    }
+
+
+    strcpy(second, token);
+
+
+    while (first[i] != '\0' &&
+           second[i] != '\0' &&
+           first[i] == second[i]) {
+        i++;
+    }
+
+
+    if (i == 0) {
+        printf("No common prefix found\n");
+        return;
+    }
+
+
+    printf("Grammar after left factoring:\n");
+
+
+    printf("%c -> ", lhs);
+
+
+    for (int j = 0; j < i; j++)
+        printf("%c", first[j]);
+
+
+    printf("%c'\n", lhs);
+
+
+    printf("%c' -> %s | %s\n", lhs,
+           first[i] ? first + i : "epsilon",
+           second[i] ? second + i : "epsilon");
+}
+%}
+
+
+%%
+[A-Z]"->"[A-Za-z0-9]+"|"[A-Za-z0-9]+ {
+    leftFactoring(yytext);
+}
+
+
+\n          { return 0; }
+[ \t]+      { }
+.           { }
+%%
+
+
+int yywrap() {
+    return 1;
+}
+
+
+int main() {
+    printf("Enter grammar: ");
+    yylex();
+    return 0;
+}
+
+
+#HOw to run
+#flex exp5.l
+#gcc lex.yy.c -o exp5.exe
+#exp5.exe
